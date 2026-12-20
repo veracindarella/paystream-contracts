@@ -46,6 +46,10 @@ export STREAM_ID=<STREAM_CONTRACT_ID>
 stellar contract invoke --id "$STREAM_ID" --source "$ADMIN" --network "$NETWORK" -- version
 ```
 
+## 0.3 Dependency vulnerability alerts
+
+The weekly `cargo audit` workflow (`.github/workflows/audit.yml`, Mondays 08:00 UTC) posts any high/critical RustSec advisories to the monitoring channel via the `SECURITY_ALERT_WEBHOOK_URL` secret. Triage SLA and process: [dependency triage](security/dependency-triage.md).
+
 ## 1. Check admin nonce
 
 ```bash

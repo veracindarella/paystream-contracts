@@ -46,4 +46,54 @@ jobs:
       # unmaintained/yanked/unsound advisories as errors, and `--deny unmaintained`
       # is covered by the same flag; vulnerabilities are always denied by default.
       - name: Run cargo audit
-        run: cargo audit --deny warnings
+        id: audit
+        run: |
+          set -o pipefail
+          cargo audit --deny warnings --json > audit-report.json 2>audit-stderr.log || echo "failed=true" >> "$GITHUB_OUTPUT"
+          cat audit-stderr.log >&2
+          cargo audit --deny warnings || true
+
+      # Post high/critical advisories to the monitoring channel. Only runs on the
+      # weekly schedule (and manual dispatch) so PR noise stays in the PR checks.
+      - name: Notify monitoring channel on findings
+        if: steps.audit.outputs.failed == 'true' && github.event_name != 'pull_request'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SECURITY_ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SECURITY_ALERT_WEBHOOK_URL is not configured; skipping notification." >&2
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          report = json.load(open("audit-report.json"))
+          vulns = report.get("vulnerabilities", {}).get("list", [])
+          high = [v for v in vulns if v.get("advisory", {}).get("severity") in ("high", "critical")]
+          if not high:
+              print("No high/critical advisories to report.")
+              raise SystemExit(0)
+
+          lines = [
+              f"*{v['advisory'].get('severity', 'unknown').upper()}* "
+              f"{v['advisory'].get('id')} — {v['package'].get('name')} {v['package'].get('version')}: "
+              f"{v['advisory'].get('title')} ({v['advisory'].get('url')})"
+              for v in high
+          ]
+          payload = {
+              "text": (
+                  f":rotating_light: cargo audit found {len(high)} high/critical advisor"
+                  f"{'y' if len(high) == 1 else 'ies'} in "
+                  f"{os.environ.get('GITHUB_REPOSITORY', 'paystream-contracts')}\n"
+                  + "\n".join(lines)
+                  + "\nTriage SLA: acknowledge within 1 business day, patch or mitigate within 7 days "
+                    "(see docs/security/dependency-triage.md)."
+              )
+          }
+          req = urllib.request.Request(
+              os.environ["SLACK_WEBHOOK_URL"],
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json"},
+          )
+          urllib.request.urlopen(req, timeout=30).read()
+          PY

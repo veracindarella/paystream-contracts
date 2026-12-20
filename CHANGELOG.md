@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 _Changes after the v0.2.0 release will be listed here._
 
+### Added
+
+- Weekly `cargo audit` workflow now posts high/critical advisories to the monitoring channel (`SECURITY_ALERT_WEBHOOK_URL`), with a documented triage SLA in `docs/security/dependency-triage.md`.
+
 ## [0.2.0] - Unreleased
 
 ### Added
