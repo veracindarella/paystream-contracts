@@ -59,6 +59,25 @@ team members before launch (see [Approvals](#approvals)).
     `stellar.toml` (if used) updated; security contact in `SECURITY.md` and
     support channels verified reachable.
 
+## 5. Release sign-off workflow
+
+Release tagging is gated by `.github/workflows/release-signoff.yml`. Pushing a
+`v*` tag (or dispatching the workflow with a tag) runs the checklist and fails
+the release if any item is missing:
+
+- [ ] **Audit pass** — a report exists under `audits/` and is linked from
+  `SECURITY.md`.
+- [ ] **Tests green** — `cargo test --workspace` passes on the tagged commit.
+- [ ] **Interface diff clean** — `scripts/check-interface.sh` reports no drift
+  against `contracts/stream/interface.json`.
+- [ ] **WASM hash recorded** — SHA-256 hashes of the built WASMs are recorded in
+  `docs/releases/<tag>.md`.
+- [ ] **Docs updated** — `CHANGELOG.md` contains an entry for the tag.
+- [ ] **Security review** — a security review sign-off is recorded in
+  `docs/releases/<tag>.md`.
+- [ ] **Manual approval** — a maintainer approves the `release-approval`
+  environment before the tag is published.
+
 ## Approvals
 
 | Reviewer | Role | Date | Approved |

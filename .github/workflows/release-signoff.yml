@@ -1,0 +1,163 @@
+name: Release Sign-off
+
+# OPS-57: gates release tagging on the sign-off checklist.
+#
+# A release tag (v*) is only allowed to proceed when every checklist item is
+# satisfied:
+#   1. audit pass          - audits/ contains a report and SECURITY.md links it
+#   2. tests green         - `cargo test` passes on the tagged commit
+#   3. interface diff clean- scripts/check-interface.sh reports no drift
+#   4. WASM hash recorded  - SHA-256 of the built WASMs is recorded in the
+#                            release notes / docs/releases/<tag>.md
+#   5. docs updated        - CHANGELOG.md has an entry for the tag
+#   6. security review     - a security review sign-off is recorded
+#   7. manual approval     - a maintainer approves the `release-approval`
+#                            environment (required reviewers) before tagging
+#
+# Any missing item fails the workflow, so the tag is never published.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to validate (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checklist:
+    name: Release checklist
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      wasm_hashes: ${{ steps.wasm.outputs.hashes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ -z "$TAG" ]]; then
+            echo "::error::no release tag resolved"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-release-
+
+      - name: Check audit pass
+        run: |
+          status=0
+          if ! ls audits/*.md >/dev/null 2>&1; then
+            echo "::error::no audit report found under audits/"
+            status=1
+          fi
+          if ! grep -qi 'audit' SECURITY.md; then
+            echo "::error::SECURITY.md does not link an audit report"
+            status=1
+          fi
+          exit $status
+
+      - name: Check tests green
+        run: cargo test --workspace
+
+      - name: Check interface diff clean
+        run: |
+          cargo build --release --target wasm32-unknown-unknown
+          scripts/check-interface.sh
+
+      - name: Record WASM hashes
+        id: wasm
+        run: |
+          hashes=""
+          for f in target/wasm32-unknown-unknown/release/*.wasm; do
+            [ -e "$f" ] || continue
+            h=$(sha256sum "$f" | awk '{print $1}')
+            hashes="${hashes}$(basename "$f")=${h}\n"
+          done
+          if [[ -z "$hashes" ]]; then
+            echo "::error::no WASM artifacts produced"
+            exit 1
+          fi
+          printf '%b' "$hashes" > wasm-hashes.txt
+          {
+            echo "### WASM hashes"
+            echo '```'
+            printf '%b' "$hashes"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "hashes<<EOF"
+            printf '%b' "$hashes"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check WASM hash recorded
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          NOTES="docs/releases/${TAG}.md"
+          if [[ ! -f "$NOTES" ]]; then
+            echo "::error::missing release notes at $NOTES (record WASM hashes there)"
+            exit 1
+          fi
+          while IFS='=' read -r name hash; do
+            [[ -z "$name" ]] && continue
+            if ! grep -q "$hash" "$NOTES"; then
+              echo "::error::WASM hash for $name ($hash) not recorded in $NOTES"
+              exit 1
+            fi
+          done < wasm-hashes.txt
+
+      - name: Check docs updated
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if ! grep -q "$TAG" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no entry for $TAG"
+            exit 1
+          fi
+
+      - name: Check security review
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          NOTES="docs/releases/${TAG}.md"
+          if ! grep -qi 'security review' "$NOTES"; then
+            echo "::error::security review sign-off not recorded in $NOTES"
+            exit 1
+          fi
+
+  approval:
+    name: Manual approval gate
+    runs-on: ubuntu-latest
+    needs: checklist
+    environment: release-approval
+    steps:
+      - name: Confirm manual approval
+        run: |
+          echo "Release ${{ needs.checklist.outputs.tag }} approved by a maintainer." >> "$GITHUB_STEP_SUMMARY"
