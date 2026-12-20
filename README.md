@@ -15,6 +15,8 @@ PayStream lets employers stream salaries to employees in real-time, per-second. 
 > **Building an integration?** See the **[Integration Guide](docs/integration-guide.md)** for reading events, calling read queries, and submitting transactions safely.
 >
 > **Deploying the dashboard?** Follow the **[Dashboard Deployment Guide](docs/dashboard-deployment.md)** for Vercel and self-hosted Node setups.
+>
+> **Integrator marketplace?** See the **[Integrator Marketplace Listing](docs/integrator-marketplace.md)** for the SDK reference, sample app, and listing assets (PROD-66).
 
 ---
 

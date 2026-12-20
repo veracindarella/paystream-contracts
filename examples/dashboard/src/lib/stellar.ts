@@ -345,6 +345,93 @@ export async function getPaused(source: string): Promise<boolean> {
   return (await read(source, "get_paused")) as boolean;
 }
 
+/**
+ * Read the protocol fee in basis points (0 when disabled).
+ * Used by CreateStreamForm to show the fee estimate before submission.
+ */
+export async function getProtocolFeeBps(source: string): Promise<number> {
+  try {
+    const cfg = (await read(source, "get_protocol_fee_config")) as
+      | { fee_bps: number }
+      | null
+      | undefined;
+    return cfg?.fee_bps ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Parameters for creating a new stream via Freighter. */
+export interface CreateStreamParams {
+  employer: string;
+  employee: string;
+  deposit: bigint;
+  ratePerSecond: bigint;
+  /** Unix seconds; 0 = no hard stop. */
+  stopTime: bigint;
+  /** Optional token address; defaults to the native XLM SAC when omitted. */
+  tokenAddress?: string;
+}
+
+/**
+ * Build, simulate, sign (via Freighter) and submit a `create_stream` call.
+ *
+ * Returns a minimal `StreamRow` for the new stream so the caller can append
+ * it to the employer table without a full data reload (FE-1 AC).
+ */
+export async function createStream(params: CreateStreamParams): Promise<StreamRow> {
+  const { employer, employee, deposit, ratePerSecond, stopTime, tokenAddress } = params;
+
+  // Fall back to native XLM SAC on testnet when no token is specified.
+  const token = tokenAddress ?? "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+
+  const streamId = (await invoke(
+    "create_stream",
+    addr(employer),
+    addr(employee),
+    addr(token),
+    nativeToScVal(deposit, { type: "i128" }),
+    nativeToScVal(ratePerSecond, { type: "i128" }),
+    u64(stopTime),
+    // low_balance_threshold: None
+    xdr.ScVal.scvVoid(),
+    // cliff_time: None
+    xdr.ScVal.scvVoid(),
+    // metadata: None
+    xdr.ScVal.scvVoid(),
+    // immutable: false
+    nativeToScVal(false, { type: "bool" }),
+    // milestone_schedule: None
+    xdr.ScVal.scvVoid(),
+    // rate_schedule: None
+    xdr.ScVal.scvVoid(),
+  )) as bigint;
+
+  // Construct a minimal StreamRow so the UI can render immediately.
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const row: StreamRow = {
+    id: streamId,
+    employer,
+    employee,
+    token,
+    deposit,
+    withdrawn: 0n,
+    rate_per_second: ratePerSecond,
+    start_time: now,
+    stop_time: stopTime,
+    last_withdraw_time: now,
+    status: "Active",
+    pending_accrual: 0n,
+    locked: false,
+    low_balance_threshold: 0n,
+    status_label: "Active",
+    type_label: "Payroll",
+    claimable: 0n,
+    remaining: deposit,
+  };
+  return row;
+}
+
 // --- Wallet + formatting helpers ---
 
 export async function ensureConnected(): Promise<string> {
