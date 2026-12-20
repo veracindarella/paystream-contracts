@@ -335,6 +335,95 @@ export const withdraw = (employee: string, streamId: bigint) =>
 export const withdrawAll = (employee: string) =>
   invoke("withdraw_all", addr(employee)) as Promise<[bigint, bigint][]>;
 
+/**
+ * Read an account's token balance (base units) for the given token contract.
+ * Used by the onboarding wizard to validate a budget against the employer's
+ * holdings before submitting a stream.
+ */
+export async function getTokenBalance(source: string, token: string): Promise<bigint> {
+  const tokenContract = new Contract(token);
+  const tx = new TransactionBuilder(await server.getAccount(source), {
+    fee: "100",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(tokenContract.call("balance", addr(source)))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(`balance simulation failed: ${sim.error}`);
+  }
+  const retval = sim.result?.retval;
+  return retval ? BigInt(scValToNative(retval) as bigint) : 0n;
+}
+
+/**
+ * Read the allowance an owner has granted to the stream contract for `token`.
+ * The wizard uses this to tell the employer whether an approve() is needed.
+ */
+export async function getAllowance(
+  source: string,
+  token: string,
+  spender: string = STREAM_CONTRACT_ID,
+): Promise<bigint> {
+  const tokenContract = new Contract(token);
+  const tx = new TransactionBuilder(await server.getAccount(source), {
+    fee: "100",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(tokenContract.call("allowance", addr(source), addr(spender)))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(`allowance simulation failed: ${sim.error}`);
+  }
+  const retval = sim.result?.retval;
+  return retval ? BigInt(scValToNative(retval) as bigint) : 0n;
+}
+
+/**
+ * Approve the stream contract to spend `amount` of `token` on the owner's
+ * behalf (SEP-41 approve). The employer signs the transaction.
+ */
+export async function approveToken(
+  owner: string,
+  token: string,
+  amount: bigint,
+  spender: string = STREAM_CONTRACT_ID,
+): Promise<void> {
+  const tokenContract = new Contract(token);
+  const tx = new TransactionBuilder(await server.getAccount(owner), {
+    fee: "100",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(
+      tokenContract.call(
+        "approve",
+        addr(owner),
+        addr(spender),
+        nativeToScVal(amount, { type: "i128" }),
+        u64(BigInt(Math.floor(Date.now() / 1000) + 3600)),
+      ),
+    )
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(`approve simulation failed: ${sim.error}`);
+  }
+  const prepared = rpc.assembleTransaction(tx, sim).build();
+  const signed = await signTransaction(prepared.toXDR(), {
+    networkPassphrase: NETWORK_PASSPHRASE,
+  });
+  const res = await server.sendTransaction(
+    TransactionBuilder.fromXDR(signed.signedTxXdr, NETWORK_PASSPHRASE),
+  );
+  if (res.status === "ERROR") {
+    throw new Error("approve transaction failed");
+  }
+}
+
 /** Read the contract's minimum deposit (base units) for validating new streams. */
 export async function getMinDeposit(source: string): Promise<bigint> {
   return (await read(source, "get_min_deposit")) as bigint;
