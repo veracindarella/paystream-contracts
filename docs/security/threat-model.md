@@ -1,6 +1,6 @@
 # PayStream Threat Model
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Date:** 2026-04-24  
 **Methodology:** STRIDE  
 **Scope:** `paystream-stream` Soroban smart contract
@@ -20,6 +20,9 @@ PayStream streams salary from an employer to an employee in real-time on the Ste
 | Employee | Low | Withdraws earned tokens from streams assigned to them |
 | External attacker | None | Any party with no legitimate role |
 | Token contract | External | SEP-41 fungible token; assumed honest but treated as untrusted for callbacks |
+| Split beneficiary | Low | Receives a configured share of a split stream; withdraws only their own share |
+| Receipt holder | Low | Holds a transferable stream receipt (NFT); may be a different party from the original employee |
+| Fee recipient | Medium | Receives protocol fees accrued on stream creation/withdrawal; set by admin |
 
 ### Trust Boundaries
 
