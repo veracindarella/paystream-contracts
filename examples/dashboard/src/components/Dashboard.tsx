@@ -356,12 +356,15 @@ export default function Dashboard() {
             </div>
           )}
 
-          {tab === "employee" && totalClaimable > 0n && (
-            <p>
-              <button onClick={doWithdrawAll} disabled={busyId !== null}>
-                {busyId === "all" ? t("withdrawing") : t("withdrawAll")}
-              </button>
-            </p>
+          {tab === "employee" && (
+            <EmployeeOnboarding
+              claimable={totalClaimable}
+              busy={busyId !== null}
+              withdrawing={busyId === "all"}
+              onWithdrawAll={doWithdrawAll}
+              withdrawingLabel={t("withdrawing")}
+              withdrawAllLabel={t("withdrawAll")}
+            />
           )}
 
           {streams.length === 0 ? (
@@ -388,6 +391,63 @@ export default function Dashboard() {
         </>
       )}
     </main>
+  );
+}
+
+/**
+ * Mobile-first employee landing: shows the total claimable balance with a
+ * single withdraw-all button, explains receipts and transfers, and provides
+ * help text for fees and timing.
+ */
+function EmployeeOnboarding({
+  claimable,
+  busy,
+  withdrawing,
+  onWithdrawAll,
+  withdrawingLabel,
+  withdrawAllLabel,
+}: {
+  claimable: bigint;
+  busy: boolean;
+  withdrawing: boolean;
+  onWithdrawAll: () => void;
+  withdrawingLabel: string;
+  withdrawAllLabel: string;
+}) {
+  return (
+    <section className="employee-onboarding" style={{ marginTop: 16 }}>
+      <div className="cards">
+        <Stat label="Claimable balance" value={formatAmount(claimable)} />
+      </div>
+      <p>
+        <button
+          onClick={onWithdrawAll}
+          disabled={busy || claimable === 0n}
+          style={{ width: "100%", minHeight: 44 }}
+        >
+          {withdrawing ? withdrawingLabel : withdrawAllLabel}
+        </button>
+      </p>
+      <details>
+        <summary>How receipts and transfers work</summary>
+        <p className="muted">
+          Each stream you are paid from is a receipt: it records your employer, the
+          token, the rate per second and how much has been withdrawn. Receipts are
+          transferable — your employer can move a receipt to another address, and
+          whoever holds the receipt can claim the earnings it accrues.
+        </p>
+      </details>
+      <details>
+        <summary>Fees and timing</summary>
+        <p className="muted">
+          Earnings accrue every second from the stream start time (or its cliff, if
+          one is set). Withdrawing submits a Stellar transaction, so a small network
+          fee applies and the balance appears in your wallet once the transaction is
+          confirmed — usually within a few seconds. Withdraw-all claims every active
+          stream in one transaction.
+        </p>
+      </details>
+    </section>
   );
 }
 
