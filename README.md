@@ -15,6 +15,8 @@ PayStream lets employers stream salaries to employees in real-time, per-second. 
 > **Building an integration?** See the **[Integration Guide](docs/integration-guide.md)** for reading events, calling read queries, and submitting transactions safely.
 >
 > **Deploying the dashboard?** Follow the **[Dashboard Deployment Guide](docs/dashboard-deployment.md)** for Vercel and self-hosted Node setups.
+>
+> **Integrator marketplace?** See the **[Integrator Marketplace Listing](docs/integrator-marketplace.md)** for the SDK reference, sample app, and listing assets (PROD-66).
 
 **Product/design docs:** [mobile research](docs/mobile-stream-tracking-research.md), [webhook subscriptions](docs/webhook-subscription-management.md), [tax/compliance export](docs/compliance-tax-reporting-export.md), [read-only share links](docs/read-only-stream-share-links.md).
 
@@ -24,6 +26,8 @@ PayStream lets employers stream salaries to employees in real-time, per-second. 
 
 ## Why PayStream?
 
+- **Contributor workflow** - local pre-commit hook via `make setup-hooks` (CI remains source of truth) and stale-issue/PR hygiene automation.
+- **Deploy safety** - testnet/mainnet releases use GitHub Environment gates; testnet contract ID docs updates are opened as PRs.
 - **Real-time pay** — employees access earned wages any time, not just payday
 - **Trustless escrow** — funds locked on-chain; employer cannot claw back earned salary
 - **Transparent** — every stream, withdrawal, and cancellation is an immutable on-chain event
