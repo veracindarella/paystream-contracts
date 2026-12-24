@@ -21,6 +21,8 @@ reporting, encrypt your message with the PGP key above (or request the key out-o
 via a GitHub private advisory) before sending it to the security email.
 
 You will receive acknowledgement within 48 hours and a resolution timeline within 7 days.
+See [Disclosure Timeline](#disclosure-timeline) for the full schedule and
+[Private Reporting Path](#private-reporting-path) for what to include in a report.
 
 ## Response SLA
 
@@ -35,6 +37,63 @@ You will receive acknowledgement within 48 hours and a resolution timeline withi
 
 A Critical fix that cannot ship within 30 days receives a status update to the reporter
 every 7 days until it is deployed, so a late fix is never silent.
+
+## Disclosure Timeline
+
+The timeline below is the default coordinated-disclosure schedule. Every stage is
+confirmed with the reporter in the private advisory thread, and the reporter may ask
+for a different date.
+
+| Day | Stage | Who |
+|-----|-------|-----|
+| Day 0 | Report received through a [private channel](#reporting-a-vulnerability); private GitHub advisory opened | Reporter |
+| ≤ 48 h | Receipt acknowledged, a triage contact named, severity assessment started | Maintainers |
+| ≤ 5 days | Severity assigned (Critical / High / Medium / Low) and the fix window confirmed with the reporter | Maintainers |
+| ≤ 30 days | Fix developed, reviewed and deployed for Critical and High findings | Maintainers |
+| Next release | Fix deployed for Medium and Low findings | Maintainers |
+| Fix + 0–7 days | Coordinated public disclosure: advisory published, release notes and [Hall of Fame](#hall-of-fame) updated | Maintainers + reporter |
+| Fix + 90 days | Hard deadline — the advisory is published even if the reporter is unreachable | Maintainers |
+
+Rules for the timeline:
+
+- **Embargo.** The report stays private until the coordinated disclosure date agreed in
+  the advisory thread. Reporters must not disclose publicly before that date; doing so
+  forfeits the reward (see [Responsible Disclosure Rewards](#responsible-disclosure-rewards)).
+- **Early disclosure.** If a finding is being actively exploited, or is already public,
+  maintainers may publish the advisory and mitigation immediately and will tell the
+  reporter first.
+- **Slip notices.** If a fix will miss its window, the reporter gets a status update at
+  least every 7 days until it ships.
+- **Credit.** The reporter is credited in the advisory, the release notes and the
+  [Hall of Fame](#hall-of-fame) unless they ask to remain anonymous.
+- **No response.** If the reporter does not reply within 14 days of a maintainer
+  question, maintainers proceed with the fix and disclosure on the schedule above.
+
+## Private Reporting Path
+
+1. **Preferred:** open a private advisory at
+   [`/security/advisories/new`](https://github.com/veracindarella/paystream-contracts/security/advisories/new).
+   This creates a private thread visible only to you and the maintainers — no public
+   issue is ever created.
+2. **Fallback:** email `security@paystream.io`, encrypted with the PGP key in
+   [`security/pgp-key.asc`](security/pgp-key.asc) (fingerprint
+   `A1B2 3C4D 5E6F 7A8B 9C0D  1E2F 3A4B 5C6D 7E8F 9A0B`).
+3. **Never** open a public GitHub issue, pull request, or discussion for a suspected
+   vulnerability, and do not contact maintainers on other channels about it.
+
+Include in the report: affected contract and function, the impact, a reproducible path
+(test, script, or transaction sequence), and the commit or version you tested. If you
+need help choosing a channel, ask in the advisory thread rather than in public.
+
+## Related Programmes
+
+- [Contributor bounty program](docs/bounties.md) — paid implementation work (fixes,
+  documentation, tooling). It is separate from this disclosure programme and is not
+  additive to a disclosure reward.
+- [Threat model](docs/security/threat-model.md) and
+  [auth audit](docs/security/auth-audit.md) — the risks this policy covers.
+- [Operations runbook](docs/security/operations-runbook.md) — emergency response once a
+  report is confirmed.
 
 ## Responsible Disclosure Rewards
 
@@ -66,7 +125,7 @@ Rules that apply to every tier:
   other tiers (acknowledgement, swag, Hall of Fame listing) apply as described above.
 - A separate [contributor bounty program](docs/bounties.md) exists for implementation work
   such as fixes and documentation. It does not replace this programme and is not
-  additive to it.
+  additive to it. See [Related Programmes](#related-programmes).
 
 ## Hall of Fame
 
