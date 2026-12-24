@@ -32,3 +32,19 @@ out/
 examples/**/package-lock.json
 examples/**/yarn.lock
 examples/**/pnpm-lock.yaml
+
+# Node / dashboard build artifacts
+examples/dashboard/node_modules/
+examples/dashboard/.next/
+examples/dashboard/out/
+examples/dashboard/.env*.local
+
+# Fuzz artifacts
+**/fuzz/artifacts/
+**/fuzz/corpus/
+
+# Coverage output
+lcov.info
+coverage/
+tarpaulin-report.html
+mutants.out/
