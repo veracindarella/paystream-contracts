@@ -99,6 +99,34 @@ In addition to the per-topic prefix, the contract stores a **contract event vers
 
 When the event schema changes in a breaking way, this value is bumped together with the topic prefix (e.g. `"v2"`), and the change is recorded in the changelog above.
 
+## Event-Spoofing Limitations (SEC-53)
+
+**Contract events are unauthenticated.** Any contract on Stellar can emit an event with
+any topic and any data it likes — including topics that look exactly like PayStream's
+(`["v1", "withdraw", <stream_id>]`, `["v1", "created", ...]`, token `transfer`, etc.).
+Nothing in the event payload is signed by PayStream, and the topic prefix is not a
+proof of origin.
+
+Consequences for indexers and integrators:
+
+- **Authenticate the source contract address.** Every event delivered by Stellar RPC
+  carries the emitting contract ID. Indexers MUST compare it against the known
+  PayStream stream-contract ID (and the token-contract ID for token events) and
+  discard events from any other contract. Never trust `topic[0]`/`topic[1]` alone.
+- **Do not use events for authentication or authorization.** Events are a
+  notification/log stream, not an access-control mechanism. Never grant a role,
+  credit a balance, or authorize a withdrawal because an event was observed. Read
+  authoritative state from the contract (`get_stream`, `balance_of`, etc.) instead.
+- **Cross-check before acting on money.** For any value-bearing decision, confirm the
+  event against contract state or the transaction's ledger effects rather than
+  trusting the event payload in isolation.
+- **Replays and duplicates are possible.** A malicious contract can emit the same
+  event repeatedly; deduplicate on `(contract_id, ledger, tx_hash, event_index)`.
+
+This limitation is inherent to Soroban events and cannot be fixed in the contract; it
+must be handled by every off-chain consumer. See `docs/security/threat-model.md`
+(S-04) for the threat-model entry.
+
 ## Event Format
 
 Soroban events have two parts:

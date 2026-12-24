@@ -60,6 +60,7 @@ PayStream streams salary from an employer to an employee in real-time on the Ste
 | S-01 | Attacker impersonates employer to cancel/pause a stream | `cancel_stream`, `pause_stream` | `employer.require_auth()` + `assert_eq!(stream.employer, employer)` |
 | S-02 | Attacker impersonates employee to withdraw funds | `withdraw` | `employee.require_auth()` + `assert_eq!(stream.employee, employee)` |
 | S-03 | Attacker impersonates admin to pause contract or upgrade WASM | `pause_contract`, `upgrade` | `admin.require_auth()` + stored admin address check |
+| S-04 | Attacker contract emits forged PayStream-shaped events (e.g. `["v1", "withdraw", id]`) to spoof indexers/integrators | Off-chain indexers, dashboards, webhooks | **Inherent limitation:** Soroban events are unauthenticated and any contract can emit any topic/data. Mitigation is off-chain: indexers MUST verify the emitting contract address against the known PayStream contract ID and MUST NOT rely on events for authentication or authorization; authoritative state must be read from the contract. See `docs/events-schema.md` (Event-Spoofing Limitations) |
 
 ### 3.2 Tampering
 
@@ -105,6 +106,16 @@ PayStream streams salary from an employer to an employee in real-time on the Ste
 | E-04 | Reentrancy via malicious token callback drains contract | `withdraw` | `stream.locked` guard set before cross-contract call; released after (E003) |
 | E-05 | Replay of a captured admin transaction (e.g., pause) | `pause_contract`, `unpause_contract`, `set_min_deposit`, `upgrade` | Monotonic nonce consumed atomically on each admin call (E009) |
 | E-06 | Employer == employee allows self-streaming to game accounting | `create_stream` | `validate_create_stream` rejects `employer == employee` |
+
+### 3.7 Event Spoofing (SEC-53)
+
+Contract events are **unauthenticated**: any contract on Stellar may emit an event with
+any topic and data, including topics identical to PayStream's. Events therefore cannot
+prove origin, and must not be used for authentication or authorization.
+
+| ID | Threat | Affected Component | Mitigation |
+|---|---|---|---|
+| S-04 | Malicious contract emits forged PayStream-shaped events to mislead indexers, dashboards or webhook consumers | Off-chain consumers of `contracts/stream/src/events.rs` and `contracts/token/src/events.rs` | Off-chain only: indexers MUST verify the emitting contract address against the known PayStream contract ID, deduplicate on `(contract_id, ledger, tx_hash, event_index)`, and read authoritative state from the contract before acting on value. Documented in `docs/events-schema.md` (Event-Spoofing Limitations) |
 
 ---
 
