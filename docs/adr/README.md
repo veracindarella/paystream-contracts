@@ -8,6 +8,7 @@
 | [ADR-004](ADR-004-persistent-stream-storage.md) | Persistent storage for streams |
 | [ADR-005](ADR-005-notional-interest.md) | Notional interest / yield-bearing streams (out of scope for v0.3) |
 | [ADR-006](ADR-006-split-streams.md) | Split streams (multi-beneficiary vesting) |
+| [ADR-008](ADR-008-archive-ttl-strategy.md) | Archive finished streams to temporary storage after 30 days (rent vs. TTL) |
 
 New ADRs: copy [template.md](template.md), take the next number, and open a PR.
 
