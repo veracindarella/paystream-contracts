@@ -137,3 +137,5 @@ Open a Draft PR against `veracindarella/paystream-contracts:main`. Reference the
 
 ### Step 6: Review, Merge, and Bounty Fulfillment
 Once checks are green, mark the PR "Ready for Review". Address maintainer feedback promptly. Upon merge, the bounty acceptance criteria are fulfilled.
+
+- [First Salary Stream Tutorial](tutorial-first-stream.md)
